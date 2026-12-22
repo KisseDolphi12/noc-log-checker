@@ -1,0 +1,86 @@
+#!/usr/bin/env python3
+import argparse
+import subprocess
+import sys
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+
+def check_log(log_path: Path) -> int:
+    print(f"=== Check Status {log_path} ===")
+    if not log_path.is_file():
+        print(f"ERROR: file '{log_path}' not found.")
+        return 2
+
+    lines = log_path.read_text(encoding="utf-8", errors="replace").splitlines()
+    errors = [line for line in lines if "ERROR" in line]
+    if errors:
+        print(f"Status: Alert! Found error: {len(errors)}")
+        for line in errors:
+            print(line)
+        return 1
+
+    print("Status: OK.")
+    return 0
+
+
+def check_ping(target_ip: str) -> bool:
+    print(f"=== Network check ({target_ip}) ===")
+    result = subprocess.run(
+        ["ping", "-c", "2", "-W", "2", target_ip],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    if result.returncode == 0:
+        print("Net: UP!")
+        return True
+
+    print("Net: Down!")
+    return False
+
+
+def check_http(url: str) -> bool:
+    print(f"=== HTTP check ({url}) ===")
+    request = urllib.request.Request(
+        url,
+        headers={"User-Agent": "noc-log-checker/1.0"},
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=5) as response:
+            status_code = response.status
+    except urllib.error.HTTPError as exc:
+        status_code = exc.code
+    except Exception:
+        print("HTTP: ERR (ALERT)")
+        return False
+
+    if status_code == 200:
+        print(f"HTTP: {status_code} (OK)")
+        return True
+
+    print(f"HTTP: {status_code} (ALERT)")
+    return False
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="NOC log, ping, and HTTP checker")
+    parser.add_argument("--log", default="app.log", help="Path to log file")
+    parser.add_argument("--ip", default="1.1.1.1", help="Target IP for ping")
+    parser.add_argument("--url", default="https://example.com", help="Target URL for HTTP check")
+    args = parser.parse_args()
+
+    log_status = check_log(Path(args.log))
+    if log_status == 2:
+        return 2
+
+    net_ok = check_ping(args.ip)
+    http_ok = check_http(args.url)
+
+    if log_status == 0 and net_ok and http_ok:
+        return 0
+    return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
