@@ -1,0 +1,4 @@
+2026-12-22 19:50:01 Info Server started
+2026-12-22 19:50:10 ERROR Connection timeout to DB
+2026-12-22 19:50:15 Info Healthcheck OK
+2026-12-22 19:50:22 ERROR Disk usage above 90%
